@@ -1,0 +1,111 @@
+export type City = { id: string; name: string; slug: string; shopCount?: number };
+
+export type Plan = {
+  id: string;
+  name: string;
+  monthlyPrice: number;
+  features: string;
+  isFeaturedTier: boolean;
+  isActive: boolean;
+  subscriberCount?: number;
+};
+
+export type ShopRow = {
+  id: string;
+  name: string;
+  city: { id: string; name: string };
+  address: string;
+  isVisible: boolean;
+  isLive: boolean;
+  ratingAvg: number;
+  ratingCount: number;
+  reservationCount: number;
+  subscription: {
+    plan: { id: string; name: string; isFeaturedTier: boolean };
+    status: string;
+    currentPeriodEnd: string;
+    expired: boolean;
+  } | null;
+  createdAt: string;
+};
+
+export type Barber = {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  nameCkb: string | null;
+  email: string;
+  isActive: boolean;
+};
+
+export type ShopDetail = {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  nameCkb: string | null;
+  description: string;
+  descriptionAr: string | null;
+  descriptionCkb: string | null;
+  address: string;
+  phone: string;
+  imageUrl: string | null;
+  cityId: string;
+  chairCount: number;
+  bufferMin: number;
+  utcOffsetMinutes: number;
+  latitude: number | null;
+  longitude: number | null;
+  locationLabel: string | null;
+  locationLabelAr: string | null;
+  locationLabelCkb: string | null;
+  instagramUrl: string | null;
+  facebookUrl: string | null;
+  tiktokUrl: string | null;
+  snapchatUrl: string | null;
+  services: {
+    id: string;
+    name: string;
+    nameAr: string | null;
+    nameCkb: string | null;
+    durationMin: number;
+    price: number;
+    isActive: boolean;
+  }[];
+  openingHours: { weekday: number; openMinute: number; closeMinute: number }[];
+  barbers: Barber[];
+};
+
+export type Summary = {
+  shops: number;
+  liveShops: number;
+  users: number;
+  upcomingReservations: number;
+  plans: number;
+};
+
+export type BotwShop = {
+  id: string;
+  name: string;
+  city: string;
+  ratingAvg: number;
+  ratingCount: number;
+  planName: string | null;
+  monthlyPrice: number | null;
+};
+
+export type BotwData = {
+  shops: BotwShop[];
+  current: string[];
+  suggested: string[];
+};
+
+export type ReservationRow = {
+  id: string;
+  status: string;
+  startsAt: string;
+  customer: string;
+  barberName: string | null;
+  shopName: string;
+  serviceName: string;
+  price: number;
+};
