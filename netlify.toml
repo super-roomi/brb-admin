@@ -65,7 +65,8 @@
     # arbitrary external hosts. connect-src is 'self' only because the API is
     # proxied through this origin by the rule above — switching to a direct
     # cross-origin API means adding the backend origin here too.
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+   Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://brb-backend-pqwo.onrender.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
 
 # Vite emits content-hashed filenames, so built assets are safe to cache hard.
 [[headers]]
