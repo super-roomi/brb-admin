@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
-import { api, iqd } from "../api";
-import type { Summary, BotwData } from "../types";
+import { Link } from "react-router-dom";
+import { api, fetchAllShops, iqd } from "../api";
+import {
+  EXPIRING_WITHIN_DAYS,
+  daysUntilExpiry,
+  monthlyRecurringRevenue,
+  subscriptionState,
+} from "../subscription";
+import type { Summary, BotwData, Plan, ShopRow } from "../types";
 
 export default function Dashboard() {
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [shops, setShops] = useState<ShopRow[] | null>(null);
+  const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -12,6 +21,19 @@ export default function Dashboard() {
       .catch((e) => setError(e.message));
   }, []);
 
+  // Shops and plans together: the renewal queue needs the shops, and pricing
+  // MRR needs the plans to look prices up by id.
+  useEffect(() => {
+    Promise.all([fetchAllShops(), api<{ plans: Plan[] }>("/api/admin/plans")])
+      .then(([s, p]) => {
+        setShops(s);
+        setPlans(p.plans);
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+
+  const mrr = shops && plans ? monthlyRecurringRevenue(shops, plans) : null;
+
   return (
     <>
       <h1 className="page-title">Dashboard</h1>
@@ -19,13 +41,16 @@ export default function Dashboard() {
       {error && <div className="error-box">{error}</div>}
       {summary && (
         <div className="stat-grid">
-          <Stat n={summary.shops} l="Registered shops" />
-          <Stat n={summary.liveShops} l="Live in app" />
-          <Stat n={summary.users} l="Customers" />
-          <Stat n={summary.upcomingReservations} l="Upcoming bookings" />
-          <Stat n={summary.plans} l="Active plans" />
+          <Stat v={mrr === null ? "—" : iqd(mrr)} l="Monthly recurring revenue" />
+          <Stat v={summary.shops.toLocaleString()} l="Registered shops" />
+          <Stat v={summary.liveShops.toLocaleString()} l="Live in app" />
+          <Stat v={summary.users.toLocaleString()} l="Customers" />
+          <Stat v={summary.upcomingReservations.toLocaleString()} l="Upcoming bookings" />
+          <Stat v={summary.plans.toLocaleString()} l="Active plans" />
         </div>
       )}
+
+      <Renewals shops={shops} />
 
       <BarberOfWeek />
 
@@ -39,6 +64,78 @@ export default function Dashboard() {
       </div>
     </>
   );
+}
+
+// The renewal queue: shops whose subscription has lapsed (they are out of the
+// app, earning nothing) or is about to. Sorting by days remaining ascending
+// puts the already-dark ones first, which is the order they cost money in.
+const MAX_ROWS = 10;
+
+function Renewals({ shops }: { shops: ShopRow[] | null }) {
+  if (!shops) return null;
+
+  const due = shops
+    .filter((s) => {
+      const state = subscriptionState(s);
+      return state === "lapsed" || state === "expiring";
+    })
+    .sort((a, b) => (daysUntilExpiry(a) ?? 0) - (daysUntilExpiry(b) ?? 0));
+
+  const dark = due.filter((s) => subscriptionState(s) === "lapsed").length;
+  const soon = due.length - dark;
+
+  return (
+    <div className="card" style={{ marginBottom: 24 }}>
+      <div className="toolbar" style={{ marginBottom: due.length ? 12 : 0 }}>
+        <div>
+          <h3 style={{ marginBottom: 4 }}>Renewals</h3>
+          <p className="muted" style={{ marginBottom: 0 }}>
+            {due.length === 0
+              ? `Nothing lapsed, and nothing expiring in the next ${EXPIRING_WITHIN_DAYS} days.`
+              : `${dark} lapsed · ${soon} expiring within ${EXPIRING_WITHIN_DAYS} days`}
+          </p>
+        </div>
+        <Link to="/shops">
+          <button className="btn-ghost btn-sm">Manage in Barbershops</button>
+        </Link>
+      </div>
+
+      {due.length > 0 && (
+        <div className="renewals">
+          {due.slice(0, MAX_ROWS).map((shop) => {
+            const label = dueLabel(shop);
+            return (
+              <div className="renewal" key={shop.id}>
+                <strong style={{ flex: 1 }}>{shop.name}</strong>
+                <span className="muted">{shop.city.name}</span>
+                <span className="muted">{shop.subscription!.plan.name}</span>
+                {subscriptionState(shop) === "lapsed" && (
+                  <span className="badge hidden">Not in app</span>
+                )}
+                <span className={`due ${label.cls} mono`} style={{ minWidth: 120, textAlign: "right" }}>
+                  {label.text}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {due.length > MAX_ROWS && (
+        <p className="muted" style={{ marginTop: 12 }}>
+          + {due.length - MAX_ROWS} more on the Barbershops page.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function dueLabel(shop: ShopRow): { text: string; cls: string } {
+  const sub = shop.subscription!;
+  if (sub.status === "CANCELLED") return { text: "Cancelled", cls: "over" };
+  const days = daysUntilExpiry(shop)!;
+  if (days > 0) return { text: days === 1 ? "1 day left" : `${days} days left`, cls: "soon" };
+  if (days === 0) return { text: "Expires today", cls: "over" };
+  return { text: `Expired ${Math.abs(days)}d ago`, cls: "over" };
 }
 
 // The "Barber of the Week" curation card only shows on Fridays (admin's local
@@ -93,7 +190,7 @@ function BarberOfWeek() {
   }
 
   return (
-    <div className="card" style={{ borderColor: "var(--gold, #C5A059)" }}>
+    <div className="card" style={{ borderColor: "var(--gold, #C5A059)", marginBottom: 24 }}>
       <div className="toolbar" style={{ marginBottom: 8 }}>
         <div>
           <h3 style={{ marginBottom: 4 }}>⭐ Barber of the Week</h3>
@@ -159,10 +256,10 @@ function BarberOfWeek() {
   );
 }
 
-function Stat({ n, l }: { n: number; l: string }) {
+function Stat({ v, l }: { v: string; l: string }) {
   return (
     <div className="stat">
-      <div className="n mono">{n.toLocaleString()}</div>
+      <div className="n mono">{v}</div>
       <div className="l">{l}</div>
     </div>
   );

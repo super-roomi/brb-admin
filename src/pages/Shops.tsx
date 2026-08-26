@@ -1,29 +1,88 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, fmtDate } from "../api";
+import { api, fetchAllShops, fmtDate } from "../api";
+import { EXPIRING_WITHIN_DAYS, daysUntilExpiry, subscriptionState } from "../subscription";
 import type { Plan, ShopRow } from "../types";
+
+// "live" is not a subscription state — it is visibility AND a paid-up
+// subscription together (the backend's isShopLive). It earns a filter of its
+// own because it answers the question the panel is most often opened to ask:
+// what is actually in the app right now?
+type Filter = "all" | "live" | "expiring" | "lapsed" | "none";
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "live", label: "Live" },
+  { key: "expiring", label: `Expiring ≤${EXPIRING_WITHIN_DAYS}d` },
+  { key: "lapsed", label: "Lapsed" },
+  { key: "none", label: "No plan" },
+];
+
+const matches = (shop: ShopRow, filter: Filter): boolean => {
+  if (filter === "all") return true;
+  if (filter === "live") return shop.isLive;
+  return subscriptionState(shop) === filter;
+};
 
 export default function Shops() {
   const [shops, setShops] = useState<ShopRow[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
-    Promise.all([
-      api<{ shops: ShopRow[] }>("/api/admin/shops"),
-      api<{ plans: Plan[] }>("/api/admin/plans"),
-    ])
+    Promise.all([fetchAllShops(), api<{ plans: Plan[] }>("/api/admin/plans")])
       .then(([s, p]) => {
-        setShops(s.shops);
+        setShops(s);
         setPlans(p.plans.filter((x) => x.isActive));
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(load, [load]);
 
+  // Search first, then the filter — so the chip counts describe what is
+  // findable under the current search rather than the whole platform.
+  const found = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return shops;
+    return shops.filter((s) =>
+      `${s.name} ${s.address} ${s.city.name}`.toLowerCase().includes(q),
+    );
+  }, [shops, query]);
+
+  const counts = useMemo(
+    () =>
+      FILTERS.reduce<Record<Filter, number>>(
+        (acc, f) => {
+          acc[f.key] = found.filter((s) => matches(s, f.key)).length;
+          return acc;
+        },
+        { all: 0, live: 0, expiring: 0, lapsed: 0, none: 0 },
+      ),
+    [found],
+  );
+
+  const visible = useMemo(() => found.filter((s) => matches(s, filter)), [found, filter]);
+
   async function toggleVisibility(shop: ShopRow) {
+    // Confirm only the direction that costs something, and only when it bites
+    // right now: hiding a LIVE shop pulls a paying business out of the customer
+    // app immediately. Turning visibility on is harmless, and hiding a shop
+    // that is already dark changes nothing a customer can see.
+    if (
+      shop.isVisible &&
+      shop.isLive &&
+      !confirm(
+        `Hide ${shop.name} from the customer app?\n\nIts subscription is active, so it is live right now and will stop appearing immediately.`,
+      )
+    ) {
+      return;
+    }
     // Optimistic flip; reload settles isLive which also depends on subscription.
     setShops((prev) =>
       prev.map((s) => (s.id === shop.id ? { ...s, isVisible: !s.isVisible } : s)),
@@ -40,19 +99,47 @@ export default function Shops() {
     }
   }
 
+  const filtered = query.trim() !== "" || filter !== "all";
+
   return (
     <>
       <div className="toolbar">
         <div>
           <h1 className="page-title">Barbershops</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>
-            {shops.length} registered · {shops.filter((s) => s.isLive).length} live in app
+            {filtered
+              ? `Showing ${visible.length} of ${shops.length}`
+              : `${shops.length} registered · ${counts.live} live in app`}
           </p>
         </div>
-        <Link to="/shops/new">
-          <button className="btn-gold">+ Add barbershop</button>
-        </Link>
+        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <input
+            aria-label="Search barbershops"
+            placeholder="Search name, address or city…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ width: 260 }}
+          />
+          <Link to="/shops/new">
+            <button className="btn-gold" style={{ whiteSpace: "nowrap" }}>+ Add barbershop</button>
+          </Link>
+        </div>
       </div>
+
+      <div className="chips">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            className={`chip${filter === f.key ? " on" : ""}`}
+            aria-pressed={filter === f.key}
+            onClick={() => setFilter(f.key)}
+          >
+            {f.label} <span className="k mono">{counts[f.key]}</span>
+          </button>
+        ))}
+      </div>
+
       {error && <div className="error-box">{error}</div>}
       <table>
         <thead>
@@ -67,7 +154,12 @@ export default function Shops() {
           </tr>
         </thead>
         <tbody>
-          {shops.map((shop) => (
+          {loading && (
+            <tr>
+              <td colSpan={7} className="muted">Loading…</td>
+            </tr>
+          )}
+          {!loading && visible.map((shop) => (
             <ShopRows
               key={shop.id}
               shop={shop}
@@ -78,10 +170,12 @@ export default function Shops() {
               onChanged={load}
             />
           ))}
-          {shops.length === 0 && (
+          {!loading && visible.length === 0 && (
             <tr>
               <td colSpan={7} className="muted">
-                No barbershops yet. Add the first one.
+                {shops.length === 0
+                  ? "No barbershops yet. Add the first one."
+                  : "No barbershops match this search."}
               </td>
             </tr>
           )}
@@ -107,6 +201,8 @@ function ShopRows({
   onChanged: () => void;
 }) {
   const sub = shop.subscription;
+  const state = subscriptionState(shop);
+  const days = daysUntilExpiry(shop);
   return (
     <>
       <tr>
@@ -124,9 +220,17 @@ function ShopRows({
               {sub.plan.name}
               {sub.plan.isFeaturedTier && <span className="badge gold" style={{ marginLeft: 6 }}>Featured</span>}
               <div className="muted">
-                {sub.status === "CANCELLED"
-                  ? "Cancelled"
-                  : `${sub.expired ? "Expired" : "Until"} ${fmtDate(sub.currentPeriodEnd)}`}
+                {sub.status === "CANCELLED" ? (
+                  <span className="due over">Cancelled</span>
+                ) : state === "lapsed" ? (
+                  <span className="due over">Expired {fmtDate(sub.currentPeriodEnd)}</span>
+                ) : state === "expiring" ? (
+                  <span className="due soon">
+                    {days === 1 ? "1 day left" : `${days} days left`} · {fmtDate(sub.currentPeriodEnd)}
+                  </span>
+                ) : (
+                  `Until ${fmtDate(sub.currentPeriodEnd)}`
+                )}
               </div>
             </>
           ) : (

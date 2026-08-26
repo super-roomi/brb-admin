@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
-import { api, fmtDateTime, iqd } from "../api";
+import { api, fetchAllShops, fmtDateTime, iqd } from "../api";
 import type { ReservationRow, ShopRow } from "../types";
 
+// Every status the backend can return (PENDING | CONFIRMED | DECLINED |
+// CANCELLED, plus COMPLETED which it derives for a past confirmed booking).
+// PENDING is the only one that may need someone to act — a booking waiting on a
+// barber who has autoApprove off — so it gets the loudest chip rather than
+// falling through to the same grey as a cancellation.
 const STATUS_BADGE: Record<string, string> = {
+  PENDING: "pending",
   CONFIRMED: "live",
   COMPLETED: "gold",
+  DECLINED: "expired",
   CANCELLED: "hidden",
 };
 
@@ -14,12 +21,16 @@ export default function Reservations() {
   const [shopId, setShopId] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<{ shops: ShopRow[] }>("/api/admin/shops")
-      .then((r) => setShops(r.shops))
-      .catch((e) => setError(e.message));
+    fetchAllShops()
+      .then(setShops)
+      .catch((e) => {
+        setLoading(false);
+        setError(e.message);
+      });
   }, []);
 
   useEffect(() => {
@@ -27,10 +38,14 @@ export default function Reservations() {
     if (shopId) params.set("shopId", shopId);
     api<{ reservations: ReservationRow[]; total: number }>(`/api/admin/reservations?${params}`)
       .then((r) => {
+        setLoading(false);
         setRows(r.reservations);
         setTotal(r.total);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        setLoading(false);
+        setError(e.message);
+      });
   }, [shopId, page]);
 
   return (
@@ -70,7 +85,12 @@ export default function Reservations() {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {loading && (
+            <tr>
+              <td colSpan={7} className="muted">Loading…</td>
+            </tr>
+          )}
+          {!loading && rows.map((r) => (
             <tr key={r.id}>
               <td className="mono">{fmtDateTime(r.startsAt)}</td>
               <td>{r.customer}</td>
@@ -83,7 +103,7 @@ export default function Reservations() {
               </td>
             </tr>
           ))}
-          {rows.length === 0 && (
+          {!loading && rows.length === 0 && (
             <tr>
               <td colSpan={7} className="muted">No reservations found.</td>
             </tr>

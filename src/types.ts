@@ -70,6 +70,9 @@ export type ShopDetail = {
     durationMin: number;
     price: number;
     isActive: boolean;
+    // The "Haircut & Beard Trim" combo auto-created with every shop. The
+    // backend shields it from removal because quick booking preselects it.
+    isStandard: boolean;
   }[];
   openingHours: { weekday: number; openMinute: number; closeMinute: number }[];
   barbers: Barber[];
@@ -108,4 +111,37 @@ export type ReservationRow = {
   shopName: string;
   serviceName: string;
   price: number;
+};
+
+// A review a customer left on a barbershop (reviews target shops, not
+// individual barbers — see the backend Review model).
+export type CustomerReview = {
+  id: string;
+  shopName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+};
+
+export type CustomerRow = {
+  id: string;
+  name: string | null;
+  email: string;
+  createdAt: string;
+  reservationCount: number;
+  reviewCount: number;
+  reviews: CustomerReview[];
+};
+
+// One recorded admin action. Written server-side as a side effect of the action
+// itself (see backend lib/audit.ts); the panel only ever reads these.
+export type AuditEntry = {
+  id: string;
+  actorEmail: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  detail: string | null;
+  ip: string | null;
+  createdAt: string;
 };

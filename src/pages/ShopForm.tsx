@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import type { City, ShopDetail } from "../types";
@@ -14,6 +14,10 @@ type ServiceRow = {
   durationMin: number;
   price: number;
   isActive: boolean;
+  // Mirrors Service.isStandard. The backend refuses to deactivate this one even
+  // if it is missing from the payload, so removing it here only LOOKED like it
+  // worked — the row came back on the next load.
+  isStandard?: boolean;
 };
 type BarberRow = { id?: string; name: string; nameAr: string; nameCkb: string; email: string; isActive: boolean };
 
@@ -67,6 +71,25 @@ export default function ShopForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(!editing);
+  // Set once the admin has touched anything, cleared the moment a save starts.
+  // A ref, not state: nothing renders from it, and re-rendering the whole form
+  // on the first keystroke would be a waste.
+  const dirty = useRef(false);
+
+  // This form holds ~25 fields plus services, barbers and opening hours, so
+  // discarding it costs real work. The browser's own prompt covers closing the
+  // tab and reloading; an expiring session no longer reloads the document at
+  // all (see setSessionExpiredHandler in api.ts), which leaves the form mounted
+  // and its contents intact.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!dirty.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
 
   useEffect(() => {
     api<{ cities: City[] }>("/api/admin/cities")
@@ -133,6 +156,7 @@ export default function ShopForm() {
               durationMin: s.durationMin,
               price: s.price,
               isActive: true,
+              isStandard: s.isStandard,
             })),
         );
         setLoaded(true);
@@ -193,6 +217,7 @@ export default function ShopForm() {
     e.preventDefault();
     setBusy(true);
     setError("");
+    dirty.current = false;
     const body = {
       name: name.trim(),
       nameAr: nameAr.trim(),
@@ -243,6 +268,7 @@ export default function ShopForm() {
       }
       navigate("/shops");
     } catch (err) {
+      dirty.current = true; // the work is still only in the browser
       setError(err instanceof Error ? err.message : "Save failed");
       setBusy(false);
     }
@@ -260,7 +286,16 @@ export default function ShopForm() {
       </p>
       {error && <div className="error-box">{error}</div>}
 
-      <form onSubmit={submit} style={{ display: "grid", gap: 24, maxWidth: 760 }}>
+      <form
+        onSubmit={submit}
+        onInput={() => {
+          dirty.current = true;
+        }}
+        onChange={() => {
+          dirty.current = true;
+        }}
+        style={{ display: "grid", gap: 24, maxWidth: 760 }}
+      >
         <div className="card">
           <div className="row">
             <div className="field">
@@ -389,6 +424,11 @@ export default function ShopForm() {
           <h3 style={{ marginBottom: 14 }}>Services</h3>
           {services.map((s, i) => (
             <div key={s.id ?? `new-${i}`} style={{ marginBottom: 12 }}>
+              {s.isStandard && (
+                <span className="badge gold" style={{ marginBottom: 6 }}>
+                  Standard — always offered
+                </span>
+              )}
               <div className="svc-row">
                 <input
                   aria-label="Service name"
@@ -418,9 +458,14 @@ export default function ShopForm() {
                 <button
                   type="button"
                   className="btn-danger btn-sm"
-                  aria-label="Remove service"
+                  aria-label={s.isStandard ? "Standard service cannot be removed" : "Remove service"}
                   onClick={() => setServices((prev) => prev.filter((_, j) => j !== i))}
-                  disabled={services.length === 1}
+                  disabled={services.length === 1 || !!s.isStandard}
+                  title={
+                    s.isStandard
+                      ? "The standard combo stays on every shop — quick booking preselects it. Rename or reprice it instead."
+                      : "Remove service"
+                  }
                 >
                   ✕
                 </button>

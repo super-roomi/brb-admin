@@ -222,3 +222,103 @@ textarea { min-height: 90px; resize: vertical; }
 
 .expand { background: #fdfcfc; border-top: 1px solid var(--border); }
 .expand td { padding: 16px; }
+
+/* A booking awaiting a barber's answer is the one reservation state that may
+   need someone to act, so it gets solid charcoal — the loudest chip in the
+   palette — rather than sharing the grey of a cancellation. */
+.badge.pending { background: var(--charcoal); color: #fff; }
+
+/* Advisory counterpart to .error-box: nothing has gone wrong yet. */
+.notice-box {
+  background: var(--gold-soft);
+  color: var(--gold-dark);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+/* ---- Filter chips ---- */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.chip {
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+.chip:hover:not(.on) { border-color: var(--charcoal); color: var(--ink); }
+.chip.on { background: var(--charcoal); border-color: var(--charcoal); color: #fff; }
+.chip .k { margin-left: 6px; opacity: 0.65; font-weight: 600; }
+
+/* ---- Renewal queue ---- */
+.renewals { display: flex; flex-direction: column; }
+.renewal {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.renewal:first-child { border-top: none; }
+
+/* Time left on a subscription. `soon` is still earning; `over` is not. */
+.due { font-weight: 600; }
+.due.soon { color: var(--gold-dark); }
+.due.over { color: var(--error); }
+
+/* ---- Narrow screens -------------------------------------------------------
+   The panel was fixed-width only: a 232px sidebar pinned to full height beside
+   a 1200px column, with no breakpoints. On a phone that put the navigation
+   off-screen and the tables under it, which is awkward exactly when an owner
+   most wants the panel — checking tomorrow's bookings, or flipping a shop's
+   visibility, away from a desk. */
+@media (max-width: 860px) {
+  .shell { flex-direction: column; }
+
+  /* Sidebar becomes a header strip; the nav wraps into rows of links. */
+  .sidebar {
+    width: auto;
+    height: auto;
+    position: static;
+    padding: 14px 16px;
+  }
+  .sidebar .brand { padding: 2px 4px 12px; }
+  .sidebar nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .sidebar a { padding: 8px 10px; }
+  /* The spacer only exists to push sign-out down a full-height column, and
+     "signed in as" is not worth a row of its own on a small screen. */
+  .sidebar .spacer, .sidebar .whoami { display: none; }
+  .sidebar > .btn-ghost { margin-top: 12px; align-self: flex-start; }
+
+  .content { padding: 24px 16px; max-width: none; }
+
+  /* Stack toolbars so the title and its controls each get full width. */
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar > div { width: 100%; }
+  .row { flex-direction: column; gap: 0; }
+
+  /* Tables carry up to seven columns and cannot usefully squash. Making the
+     table itself the scroll container keeps the page from scrolling sideways
+     as a whole, and needs no wrapper element in any of the five pages. */
+  table { display: block; overflow-x: auto; }
+}
+
+@media (max-width: 640px) {
+  .page-title { font-size: 22px; }
+  .stat-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat .n { font-size: 24px; }
+  .card { padding: 16px; }
+
+  /* The shop form's two dense grids: give each row room rather than letting
+     fixed columns overflow. */
+  .svc-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hours-grid { grid-template-columns: 80px 20px 1fr 1fr; gap: 8px 8px; }
+
+  /* Renewal rows wrap instead of squeezing five fields onto one line. */
+  .renewal { flex-wrap: wrap; gap: 6px 10px; }
+
+  .login-card { width: 100%; margin: 0 16px; padding: 32px 24px; }
+}

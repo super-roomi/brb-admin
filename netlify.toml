@@ -1,0 +1,81 @@
+# Netlify deployment for the admin panel.
+#
+# The panel is a static Vite build plus two rules that make a client-side
+# router and a separately-hosted API work on one origin.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# ---- API -------------------------------------------------------------------
+# The API is PROXIED, not called cross-origin.
+#
+# In dev, vite.config.ts proxies /api to the backend, so the app only ever
+# issues same-origin "/api/…" requests (see API_BASE in src/api.ts, which stays
+# empty). Doing the same in production keeps one code path and, more usefully,
+# means the browser never makes a cross-origin request — so the backend's
+# CORS_ORIGINS list does not need to know this site exists.
+#
+# The cost, and it is a real one: the backend sees Netlify's edge as the client.
+# Express is configured with `trust proxy: 1`, which accounts for exactly one
+# hop, and proxying adds a second. So `req.ip` becomes a Netlify address, which
+# means the AuditLog.ip column records Netlify rather than the admin, and the
+# admin login limiter (10 attempts / 15 min, keyed on IP) buckets every admin
+# together instead of per-person.
+#
+# To get real client IPs instead, drop this rule, set VITE_API_BASE to the
+# backend origin in the Netlify build environment, and add this site's origin to
+# CORS_ORIGINS on Render. That is a backend config change, which is the only
+# reason it is not the default here.
+#
+# This must come BEFORE the SPA fallback below — first match wins, and /* would
+# otherwise swallow /api/*.
+[[redirects]]
+  from = "/api/*"
+  to = "https://brb-backend-pqwo.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# ---- SPA fallback ----------------------------------------------------------
+# React Router owns /shops, /audit, /shops/:id/edit and the rest. Without this,
+# those paths exist only after an in-app navigation: opening one directly, or
+# reloading the page while on one, hits Netlify's own 404 because there is no
+# such file in dist/.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# ---- Headers ---------------------------------------------------------------
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "geolocation=(), camera=(), microphone=()"
+    # An internal control panel has no reason to be in a search index.
+    X-Robots-Tag = "noindex, nofollow"
+    # 'unsafe-inline' in style-src is required, not lazy: the panel styles many
+    # elements with React's style={{…}} prop, which sets inline style
+    # attributes. img-src allows https: because shop imageUrl values point at
+    # arbitrary external hosts. connect-src is 'self' only because the API is
+    # proxied through this origin by the rule above — switching to a direct
+    # cross-origin API means adding the backend origin here too.
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+# Vite emits content-hashed filenames, so built assets are safe to cache hard.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# index.html must never be cached, or a deploy leaves browsers loading the old
+# bundle by its old hashed name.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

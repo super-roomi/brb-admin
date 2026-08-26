@@ -1,9 +1,16 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api, setToken } from "../api";
+
+type FromState = { from?: string; expired?: boolean } | null;
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const state = location.state as FromState;
+  // Where the session was interrupted, so signing back in resumes there.
+  const from = state?.from && state.from !== "/login" ? state.from : "/";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -19,7 +26,7 @@ export default function Login() {
         body: { email, password },
       });
       setToken(res.accessToken);
-      navigate("/");
+      navigate(from, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -34,6 +41,9 @@ export default function Login() {
           BARBER<em> / </em>CONTROL
         </h1>
         <p>Administrator access only</p>
+        {state?.expired && !error && (
+          <div className="notice-box">Your session ended. Sign in to pick up where you left off.</div>
+        )}
         {error && <div className="error-box">{error}</div>}
         <div className="field">
           <label className="label" htmlFor="email">Email</label>

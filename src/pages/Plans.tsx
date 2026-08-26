@@ -1,18 +1,42 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, iqd } from "../api";
-import type { Plan } from "../types";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, fetchAllShops, iqd } from "../api";
+import { isPaying, subscriptionState } from "../subscription";
+import type { Plan, ShopRow } from "../types";
 
 export default function Plans() {
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [shops, setShops] = useState<ShopRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
 
   const load = useCallback(() => {
-    api<{ plans: Plan[] }>("/api/admin/plans")
-      .then((r) => setPlans(r.plans))
-      .catch((e) => setError(e.message));
+    setLoading(true);
+    Promise.all([api<{ plans: Plan[] }>("/api/admin/plans"), fetchAllShops()])
+      .then(([r, s]) => {
+        setPlans(r.plans);
+        setShops(s);
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
+
+  // How many shops are actually PAYING for each plan.
+  //
+  // The endpoint's own `subscriberCount` is an unfiltered count of Subscription
+  // rows, so it also counts shops that cancelled or whose period lapsed months
+  // ago — a number that only ever goes up and overstates what the plan earns.
+  // Counting live shops instead gives the figure worth pricing against.
+  const activeByPlan = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const shop of shops) {
+      if (!shop.subscription || !isPaying(subscriptionState(shop))) continue;
+      const id = shop.subscription.plan.id;
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }, [shops]);
 
   async function toggleActive(plan: Plan) {
     try {
@@ -65,19 +89,29 @@ export default function Plans() {
             <th>Plan</th>
             <th>Monthly price</th>
             <th>Features</th>
-            <th>Subscribers</th>
+            <th>Active subscribers</th>
             <th>Featured</th>
             <th>Active</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          {plans.map((p) => (
+          {loading && (
+            <tr>
+              <td colSpan={7} className="muted">Loading…</td>
+            </tr>
+          )}
+          {!loading && plans.length === 0 && (
+            <tr>
+              <td colSpan={7} className="muted">No plans yet. Create the first one.</td>
+            </tr>
+          )}
+          {!loading && plans.map((p) => (
             <tr key={p.id}>
               <td><strong>{p.name}</strong></td>
               <td className="mono">{iqd(p.monthlyPrice)}</td>
               <td style={{ whiteSpace: "pre-line", fontSize: 13 }}>{p.features}</td>
-              <td className="mono">{p.subscriberCount}</td>
+              <td className="mono">{activeByPlan.get(p.id) ?? 0}</td>
               <td>{p.isFeaturedTier ? <span className="badge gold">Featured</span> : "—"}</td>
               <td>
                 <label className="switch" aria-label={`Toggle ${p.name} active`}>
@@ -91,11 +125,7 @@ export default function Plans() {
                   className="btn-danger btn-sm"
                   onClick={() => deletePlan(p)}
                   disabled={(p.subscriberCount ?? 0) > 0}
-                  title={
-                    (p.subscriberCount ?? 0) > 0
-                      ? "In use — deactivate instead of deleting"
-                      : "Delete plan"
-                  }
+                  title={deleteHint(p, activeByPlan.get(p.id) ?? 0)}
                 >
                   Delete
                 </button>
@@ -106,6 +136,19 @@ export default function Plans() {
       </table>
     </>
   );
+}
+
+// Deleting is blocked by the database whenever ANY subscription still points
+// at the plan, so a plan every shop has left still cannot be removed. Say which
+// of the two situations the admin is looking at rather than showing the same
+// "in use" text for both.
+function deleteHint(plan: Plan, active: number): string {
+  const total = plan.subscriberCount ?? 0;
+  if (total === 0) return "Delete plan";
+  if (active === 0) {
+    return "Still referenced by past subscriptions — deactivate it instead of deleting";
+  }
+  return `${active} shop${active === 1 ? "" : "s"} currently subscribed — deactivate instead of deleting`;
 }
 
 function PlanForm({ onSaved }: { onSaved: () => void }) {
