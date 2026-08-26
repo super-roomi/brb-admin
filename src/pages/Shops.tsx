@@ -149,6 +149,7 @@ export default function Shops() {
             <th>Rating</th>
             <th>Subscription</th>
             <th>Status</th>
+            <th>Referral</th>
             <th>Visible</th>
             <th></th>
           </tr>
@@ -156,7 +157,7 @@ export default function Shops() {
         <tbody>
           {loading && (
             <tr>
-              <td colSpan={7} className="muted">Loading…</td>
+              <td colSpan={8} className="muted">Loading…</td>
             </tr>
           )}
           {!loading && visible.map((shop) => (
@@ -172,7 +173,7 @@ export default function Shops() {
           ))}
           {!loading && visible.length === 0 && (
             <tr>
-              <td colSpan={7} className="muted">
+              <td colSpan={8} className="muted">
                 {shops.length === 0
                   ? "No barbershops yet. Add the first one."
                   : "No barbershops match this search."}
@@ -244,6 +245,15 @@ function ShopRows({
             <span className="badge hidden">Not in app</span>
           )}
         </td>
+        <td style={{ whiteSpace: "nowrap" }}>
+          {shop.referralDiscount > 0 ? (
+            <span className="badge gold">
+              {shop.referralDiscount.toLocaleString("en-US")} IQD
+            </span>
+          ) : (
+            <span className="muted">Off</span>
+          )}
+        </td>
         <td>
           <label className="switch" aria-label={`Toggle visibility for ${shop.name}`}>
             <input type="checkbox" checked={shop.isVisible} onChange={onToggleVisibility} />
@@ -261,7 +271,7 @@ function ShopRows({
       </tr>
       {expanded && (
         <tr className="expand">
-          <td colSpan={7}>
+          <td colSpan={8}>
             <SubscriptionEditor shopId={shop.id} plans={plans} onChanged={onChanged} current={sub} />
           </td>
         </tr>

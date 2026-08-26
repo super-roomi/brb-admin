@@ -17,6 +17,7 @@ export type ShopRow = {
   address: string;
   isVisible: boolean;
   isLive: boolean;
+  referralDiscount: number;
   ratingAvg: number;
   ratingCount: number;
   reservationCount: number;
@@ -52,6 +53,8 @@ export type ShopDetail = {
   cityId: string;
   chairCount: number;
   bufferMin: number;
+  // Flat IQD off each of two paired "bring a friend" bookings. 0 = offer off.
+  referralDiscount: number;
   utcOffsetMinutes: number;
   latitude: number | null;
   longitude: number | null;

@@ -54,6 +54,7 @@ export default function ShopForm() {
   const [newCity, setNewCity] = useState("");
   const [chairCount, setChairCount] = useState(2);
   const [bufferMin, setBufferMin] = useState(0);
+  const [referralDiscount, setReferralDiscount] = useState(0);
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [locationLabel, setLocationLabel] = useState("");
@@ -116,6 +117,7 @@ export default function ShopForm() {
         setCityId(shop.cityId);
         setChairCount(shop.chairCount);
         setBufferMin(shop.bufferMin ?? 0);
+        setReferralDiscount(shop.referralDiscount ?? 0);
         setLatitude(shop.latitude?.toString() ?? "");
         setLongitude(shop.longitude?.toString() ?? "");
         setLocationLabel(shop.locationLabel ?? "");
@@ -231,6 +233,7 @@ export default function ShopForm() {
       cityId,
       chairCount,
       bufferMin,
+      referralDiscount,
       latitude: latitude.trim() === "" ? null : Number(latitude),
       longitude: longitude.trim() === "" ? null : Number(longitude),
       locationLabel: locationLabel.trim(),
@@ -402,6 +405,33 @@ export default function ShopForm() {
               Rest time a barber gets after each booking before the next one can start —
               e.g. 20 means a cut ending 6:30 blocks the same barber until 6:50. 0 allows
               back-to-back bookings. Applies immediately to the slots customers see.
+            </p>
+          </div>
+          <div className="field">
+            <label className="label">Bring-a-friend discount (IQD per person)</label>
+            <input
+              type="number"
+              min={0}
+              max={1000000}
+              step={500}
+              value={referralDiscount}
+              onChange={(e) => setReferralDiscount(Math.max(0, Number(e.target.value) || 0))}
+            />
+            <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>
+              {referralDiscount > 0 ? (
+                <>
+                  <strong>Live.</strong> Two customers who book this shop, share an invite
+                  code and both scan the barber&rsquo;s QR at the chair each get{" "}
+                  {referralDiscount.toLocaleString("en-US")} IQD off — so this shop gives away{" "}
+                  {(referralDiscount * 2).toLocaleString("en-US")} IQD per pair. The barber
+                  funds it: their recorded earnings drop by the same amount.
+                </>
+              ) : (
+                <>
+                  <strong>Off.</strong> Set an amount to run the offer at this shop. Existing
+                  pairs keep the amount they were promised when they paired.
+                </>
+              )}
             </p>
           </div>
         </div>
