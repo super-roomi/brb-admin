@@ -6,8 +6,11 @@ const links = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/shops", label: "Barbershops" },
   { to: "/plans", label: "Subscription Plans" },
+  { to: "/cities", label: "Cities" },
   { to: "/reservations", label: "Reservations" },
   { to: "/customers", label: "Customers" },
+  { to: "/announcements", label: "Announcements" },
+  { to: "/admins", label: "Administrators" },
   { to: "/audit", label: "Audit Log" },
 ];
 

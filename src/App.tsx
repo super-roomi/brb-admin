@@ -9,6 +9,10 @@ import ShopForm from "./pages/ShopForm";
 import Plans from "./pages/Plans";
 import Reservations from "./pages/Reservations";
 import Customers from "./pages/Customers";
+import Announcements from "./pages/Announcements";
+import ShopReviews from "./pages/ShopReviews";
+import Admins from "./pages/Admins";
+import Cities from "./pages/Cities";
 import AuditLog from "./pages/AuditLog";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -51,9 +55,13 @@ export default function App() {
         <Route path="/shops" element={<Shops />} />
         <Route path="/shops/new" element={<ShopForm />} />
         <Route path="/shops/:id/edit" element={<ShopForm />} />
+        <Route path="/shops/:id/reviews" element={<ShopReviews />} />
         <Route path="/plans" element={<Plans />} />
         <Route path="/reservations" element={<Reservations />} />
+        <Route path="/announcements" element={<Announcements />} />
         <Route path="/customers" element={<Customers />} />
+        <Route path="/cities" element={<Cities />} />
+        <Route path="/admins" element={<Admins />} />
         <Route path="/audit" element={<AuditLog />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

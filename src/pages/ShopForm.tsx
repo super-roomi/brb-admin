@@ -19,7 +19,7 @@ type ServiceRow = {
   // worked — the row came back on the next load.
   isStandard?: boolean;
 };
-type BarberRow = { id?: string; name: string; nameAr: string; nameCkb: string; email: string; isActive: boolean };
+type BarberRow = { id?: string; name: string; nameAr: string; nameCkb: string; email: string; isActive: boolean; autoApprove: boolean };
 
 const minutesToTime = (m: number) =>
   `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -137,6 +137,7 @@ export default function ShopForm() {
               nameCkb: b.nameCkb ?? "",
               email: b.email,
               isActive: true,
+              autoApprove: b.autoApprove,
             })),
         );
         setHours(
@@ -587,13 +588,25 @@ export default function ShopForm() {
                   placeholder="ناو بە کوردی (ئارەزوومەندانە)"
                 />
               </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={b.autoApprove}
+                  onChange={(e) => updateBarber(i, { autoApprove: e.target.checked })}
+                  style={{ width: 16, height: 16 }}
+                />
+                <span>
+                  Auto-approve bookings
+                  <span className="muted"> — confirm instantly instead of leaving requests PENDING</span>
+                </span>
+              </label>
             </div>
           ))}
           <button
             type="button"
             className="btn-ghost btn-sm"
             onClick={() =>
-              setBarbers((prev) => [...prev, { name: "", nameAr: "", nameCkb: "", email: "", isActive: true }])
+              setBarbers((prev) => [...prev, { name: "", nameAr: "", nameCkb: "", email: "", isActive: true, autoApprove: false }])
             }
           >
             + Add barber

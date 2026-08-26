@@ -7,7 +7,10 @@ export type Plan = {
   features: string;
   isFeaturedTier: boolean;
   isActive: boolean;
+  // Total subscription rows referencing the plan (drives the delete guard).
   subscriberCount?: number;
+  // Rows that are ACTIVE and unexpired — the real subscriber figure.
+  activeSubscriberCount?: number;
 };
 
 export type ShopRow = {
@@ -21,6 +24,8 @@ export type ShopRow = {
   ratingAvg: number;
   ratingCount: number;
   reservationCount: number;
+  // Bookings created in the last 30 days — a churn signal a lifetime total hides.
+  recentReservationCount: number;
   subscription: {
     plan: { id: string; name: string; isFeaturedTier: boolean };
     status: string;
@@ -37,6 +42,9 @@ export type Barber = {
   nameCkb: string | null;
   email: string;
   isActive: boolean;
+  // When on, the barber's incoming bookings confirm automatically instead of
+  // waiting in their requests queue (the usual cause of a stuck PENDING).
+  autoApprove: boolean;
 };
 
 export type ShopDetail = {
@@ -146,5 +154,23 @@ export type AuditEntry = {
   targetId: string | null;
   detail: string | null;
   ip: string | null;
+  createdAt: string;
+};
+
+// A platform administrator (panel login). Managed from the Admins page.
+export type AdminUser = {
+  id: string;
+  email: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+};
+
+// A review as seen in the moderation view (GET /admin/shops/:id/reviews).
+export type ShopReview = {
+  id: string;
+  rating: number;
+  comment: string;
+  customer: string;
   createdAt: string;
 };

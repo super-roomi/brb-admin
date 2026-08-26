@@ -1,42 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, fetchAllShops, iqd } from "../api";
-import { isPaying, subscriptionState } from "../subscription";
-import type { Plan, ShopRow } from "../types";
+import { useCallback, useEffect, useState } from "react";
+import { api, iqd } from "../api";
+import type { Plan } from "../types";
 
 export default function Plans() {
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [shops, setShops] = useState<ShopRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
-    Promise.all([api<{ plans: Plan[] }>("/api/admin/plans"), fetchAllShops()])
-      .then(([r, s]) => {
-        setPlans(r.plans);
-        setShops(s);
-      })
+    api<{ plans: Plan[] }>("/api/admin/plans")
+      .then((r) => setPlans(r.plans))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
-
-  // How many shops are actually PAYING for each plan.
-  //
-  // The endpoint's own `subscriberCount` is an unfiltered count of Subscription
-  // rows, so it also counts shops that cancelled or whose period lapsed months
-  // ago — a number that only ever goes up and overstates what the plan earns.
-  // Counting live shops instead gives the figure worth pricing against.
-  const activeByPlan = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const shop of shops) {
-      if (!shop.subscription || !isPaying(subscriptionState(shop))) continue;
-      const id = shop.subscription.plan.id;
-      counts.set(id, (counts.get(id) ?? 0) + 1);
-    }
-    return counts;
-  }, [shops]);
 
   async function toggleActive(plan: Plan) {
     try {
@@ -111,7 +90,7 @@ export default function Plans() {
               <td><strong>{p.name}</strong></td>
               <td className="mono">{iqd(p.monthlyPrice)}</td>
               <td style={{ whiteSpace: "pre-line", fontSize: 13 }}>{p.features}</td>
-              <td className="mono">{activeByPlan.get(p.id) ?? 0}</td>
+              <td className="mono">{p.activeSubscriberCount ?? 0}</td>
               <td>{p.isFeaturedTier ? <span className="badge gold">Featured</span> : "—"}</td>
               <td>
                 <label className="switch" aria-label={`Toggle ${p.name} active`}>
@@ -125,7 +104,7 @@ export default function Plans() {
                   className="btn-danger btn-sm"
                   onClick={() => deletePlan(p)}
                   disabled={(p.subscriberCount ?? 0) > 0}
-                  title={deleteHint(p, activeByPlan.get(p.id) ?? 0)}
+                  title={deleteHint(p, p.activeSubscriberCount ?? 0)}
                 >
                   Delete
                 </button>

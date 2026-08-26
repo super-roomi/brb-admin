@@ -210,10 +210,21 @@ function ShopRows({
         <td>
           <strong>{shop.name}</strong>
           <div className="muted">{shop.address}</div>
+          <div className="muted" style={{ fontSize: 12 }}>
+            {shop.recentReservationCount} booking{shop.recentReservationCount === 1 ? "" : "s"} in 30d
+            {" · "}
+            {shop.reservationCount} all-time
+          </div>
         </td>
         <td>{shop.city.name}</td>
         <td className="mono">
-          {shop.ratingCount > 0 ? `★ ${shop.ratingAvg.toFixed(1)} (${shop.ratingCount})` : "—"}
+          {shop.ratingCount > 0 ? (
+            <Link to={`/shops/${shop.id}/reviews`} title="Moderate reviews">
+              ★ {shop.ratingAvg.toFixed(1)} ({shop.ratingCount})
+            </Link>
+          ) : (
+            "—"
+          )}
         </td>
         <td>
           {sub ? (
