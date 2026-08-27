@@ -55,6 +55,11 @@ export default function ShopForm() {
   const [chairCount, setChairCount] = useState(2);
   const [bufferMin, setBufferMin] = useState(0);
   const [referralDiscount, setReferralDiscount] = useState(0);
+  // Day count the admin types; persisted as an absolute instant. Blank = leave
+  // the shop's current expiry untouched (so an unrelated re-save doesn't reset
+  // or extend a running promo).
+  const [discountDays, setDiscountDays] = useState("");
+  const [loadedDiscountExpiresAt, setLoadedDiscountExpiresAt] = useState<string | null>(null);
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [locationLabel, setLocationLabel] = useState("");
@@ -118,6 +123,11 @@ export default function ShopForm() {
         setChairCount(shop.chairCount);
         setBufferMin(shop.bufferMin ?? 0);
         setReferralDiscount(shop.referralDiscount ?? 0);
+        setLoadedDiscountExpiresAt(shop.discountExpiresAt);
+        // Leave the day box blank on load: blank means "keep the existing end
+        // date exactly", so editing an unrelated field never drifts a running
+        // promo. Typing a number resets the timer from today.
+        setDiscountDays("");
         setLatitude(shop.latitude?.toString() ?? "");
         setLongitude(shop.longitude?.toString() ?? "");
         setLocationLabel(shop.locationLabel ?? "");
@@ -235,6 +245,12 @@ export default function ShopForm() {
       chairCount,
       bufferMin,
       referralDiscount,
+      discountExpiresAt:
+        referralDiscount <= 0
+          ? null
+          : discountDays.trim() !== "" && Number(discountDays) > 0
+            ? new Date(Date.now() + Number(discountDays) * 86_400_000).toISOString()
+            : loadedDiscountExpiresAt,
       latitude: latitude.trim() === "" ? null : Number(latitude),
       longitude: longitude.trim() === "" ? null : Number(longitude),
       locationLabel: locationLabel.trim(),
@@ -434,6 +450,27 @@ export default function ShopForm() {
                 </>
               )}
             </p>
+            {referralDiscount > 0 && (
+              <div style={{ marginTop: 10 }}>
+                <label className="label">Run for (days) — blank = until turned off</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={discountDays}
+                  onChange={(e) => setDiscountDays(e.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder="e.g. 7"
+                  style={{ maxWidth: 160 }}
+                />
+                <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>
+                  {discountDays.trim() !== "" && Number(discountDays) > 0
+                    ? `Ends automatically ~${discountDays} day${Number(discountDays) === 1 ? "" : "s"} after you save.`
+                    : loadedDiscountExpiresAt
+                      ? `Currently ends ${new Date(loadedDiscountExpiresAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}. Leave blank to keep that date; enter a number to reset the timer.`
+                      : "No end date — runs until you set the discount to 0."}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 

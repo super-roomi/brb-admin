@@ -21,6 +21,7 @@ export type ShopRow = {
   isVisible: boolean;
   isLive: boolean;
   referralDiscount: number;
+  discountExpiresAt: string | null;
   ratingAvg: number;
   ratingCount: number;
   reservationCount: number;
@@ -63,6 +64,7 @@ export type ShopDetail = {
   bufferMin: number;
   // Flat IQD off each of two paired "bring a friend" bookings. 0 = offer off.
   referralDiscount: number;
+  discountExpiresAt: string | null;
   utcOffsetMinutes: number;
   latitude: number | null;
   longitude: number | null;
