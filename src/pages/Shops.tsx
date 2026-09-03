@@ -210,6 +210,7 @@ function ShopRows({
         <td>
           <strong>{shop.name}</strong>
           <div className="muted">{shop.address}</div>
+          <div className="muted mono">{shop.phone}</div>
           <div className="muted" style={{ fontSize: 12 }}>
             {shop.recentReservationCount} booking{shop.recentReservationCount === 1 ? "" : "s"} in 30d
             {" · "}

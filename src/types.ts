@@ -18,6 +18,7 @@ export type ShopRow = {
   name: string;
   city: { id: string; name: string };
   address: string;
+  phone: string;
   isVisible: boolean;
   isLive: boolean;
   referralDiscount: number;
